@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "CarMatch",
+    "slug": "carmatch",
+    "version": "1.0.0",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "softwareKeyboardLayoutMode": "resize", 
+      "adaptiveIcon": {
+        "backgroundColor": "#121212"
+      }
+    },
+    "ios": {
+      "supportsTablet": true
+    }
+  }
+}
