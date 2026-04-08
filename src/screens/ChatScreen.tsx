@@ -1,16 +1,19 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
-    KeyboardAvoidingView,
-    Platform,
-    StyleSheet,
-    View
+  Dimensions,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  View
 } from 'react-native';
 import {
-    Bubble,
-    BubbleProps,
-    GiftedChat,
-    IMessage
+  Bubble,
+  BubbleProps,
+  GiftedChat,
+  IMessage,
+  InputToolbar,
+  InputToolbarProps
 } from 'react-native-gifted-chat';
 import { useChat } from '../hooks/useChat';
 import { supabase } from '../lib/supabase';
@@ -24,6 +27,9 @@ const COLORS = {
   accent: '#E53935',
   text: '#FFFFFF',
 };
+
+// Получаем реальную высоту окна для веба
+const windowHeight = Dimensions.get('window').height;
 
 export function ChatScreen() {
   const navigation = useNavigation();
@@ -60,43 +66,58 @@ export function ChatScreen() {
     />
   );
 
-  // Создаем объект пропсов отдельно, чтобы обойти проверку типов
-  const chatProps: any = {
-    messages: messages,
-    onSend: (msgs: IMessage[]) => sendMessage(msgs),
-    user: { _id: currentUserId ?? '' },
-    renderBubble: renderBubble,
-    placeholder: "Сообщение...",
-    alwaysShowSend: true,
-    scrollToBottom: true,
-    // На iOS 40px отступа от края клавиатуры, на Android 0 (система сама подвинет)
-    bottomOffset: Platform.OS === 'ios' ? 40 : 0,
-    textInputProps: {
-      placeholderTextColor: '#888',
-      multiline: true,
-      // Стили для самого поля ввода, чтобы на Android текст выглядел аккуратно
-      style: {
-        color: '#FFFFFF',
-        flex: 1,
-        paddingHorizontal: 12,
-        // На Android добавляем чуть больше отступа сверху, на iOS оставляем стандарт
-        paddingTop: Platform.OS === 'android' ? 10 : 10,
-        paddingBottom: Platform.OS === 'android' ? 10 : 10,
-        fontSize: 16,
-      }
-    }
-  };
+  const renderInputToolbar = (props: InputToolbarProps<IMessage>) => (
+    <InputToolbar
+      {...props}
+      containerStyle={{
+        backgroundColor: COLORS.surface,
+        borderTopColor: '#333',
+        borderTopWidth: 1,
+      }}
+      primaryStyle={{ alignItems: 'center' }}
+    />
+  );
 
   return (
-    <View style={styles.container}>
+    // Исправили высоту: используем число для веба, чтобы не злить TS
+    <View style={[styles.container, { height: Platform.OS === 'web' ? windowHeight - 64 : '100%' } as any]}>
       <KeyboardAvoidingView 
         style={{ flex: 1 }}
-        // На iOS используем padding, на Android — ничего (adjustResize сделает всё сам)
+        enabled={Platform.OS !== 'web'}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        // На Android offset обычно не нужен, если стоит adjustResize
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 120 : 0} 
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0} 
       >
-        <GiftedChat {...chatProps} />
+        <GiftedChat
+          messages={messages || []}
+          onSend={(msgs: IMessage[]) => sendMessage(msgs)}
+          user={{ _id: currentUserId ?? '' }}
+          renderBubble={renderBubble}
+          renderInputToolbar={renderInputToolbar}
+          placeholder="Сообщение..."
+          alwaysShowSend={true}
+          scrollToBottom={true}
+          minInputToolbarHeight={60}
+          bottomOffset={Platform.OS === 'web' ? 0 : 40}
+          textInputProps={{
+            placeholderTextColor: '#888',
+            multiline: true,
+            style: {
+              color: '#FFFFFF',
+              flex: 1,
+              paddingHorizontal: 12,
+              paddingTop: 10,
+              paddingBottom: 10,
+              fontSize: 16,
+              // Трюк для подавления ошибки веб-стилей
+              ...Platform.select({
+                web: { outlineStyle: 'none' } as any,
+                default: {}
+              })
+            }
+          }}
+          // Если TS всё еще ругается на какой-то проп, мы говорим ему "доверься мне"
+          {...({} as any)} 
+        />
       </KeyboardAvoidingView>
     </View>
   );
@@ -105,6 +126,6 @@ export function ChatScreen() {
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: COLORS.bg 
+    backgroundColor: COLORS.bg,
   },
 });
