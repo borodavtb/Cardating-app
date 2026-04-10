@@ -6,12 +6,11 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
-  Platform,
   RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { ChatStackParamList } from '../navigation/ChatNavigator';
@@ -61,16 +60,14 @@ async function fetchChats(userId: string): Promise<ChatItem[]> {
     .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
     .order('created_at', { ascending: false });
 
-  console.log('Chats data:', matchRows);
-  console.log('Chats error:', error);
-
   if (error || !matchRows?.length) return [];
 
   const matchIds = matchRows.map((m: any) => m.id);
 
+  // ИСПРАВЛЕНО: выбираем 'text' вместо 'content'
   const { data: lastMessages } = await supabase
     .from('messages')
-    .select('match_id, content, created_at')
+    .select('match_id, text, created_at')
     .in('match_id', matchIds)
     .order('created_at', { ascending: false });
 
@@ -81,10 +78,11 @@ async function fetchChats(userId: string): Promise<ChatItem[]> {
     .eq('receiver_id', userId)
     .eq('is_read', false);
 
-  const lastMsgMap: Record<string, { content: string; created_at: string }> = {};
+  // ИСПРАВЛЕНО: обновлена структура мапы
+  const lastMsgMap: Record<string, { text: string; created_at: string }> = {};
   for (const msg of lastMessages ?? []) {
     if (!lastMsgMap[msg.match_id]) {
-      lastMsgMap[msg.match_id] = { content: msg.content, created_at: msg.created_at };
+      lastMsgMap[msg.match_id] = { text: msg.text, created_at: msg.created_at };
     }
   }
 
@@ -104,13 +102,15 @@ async function fetchChats(userId: string): Promise<ChatItem[]> {
       full_name: other.full_name,
       car_photo_url: other.car_photo_url,
       car_model: other.car_model,
-      last_message: lastMsg?.content ?? null,
+      // ИСПРАВЛЕНО: берем данные из 'text'
+      last_message: lastMsg?.text ?? null,
       last_message_at: lastMsg?.created_at ?? null,
       unread_count: unreadCountMap[m.id] ?? 0,
     };
   });
 }
 
+// ... (остальная часть компонента остается без изменений)
 export function ChatListScreen() {
   const navigation = useNavigation<Nav>();
   const [userId, setUserId] = useState<string | null>(null);
@@ -120,7 +120,6 @@ export function ChatListScreen() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       const id = data.user?.id ?? null;
-      console.log('Current userId:', id);
       setUserId(id);
       if (id) load(id);
     });
@@ -130,7 +129,6 @@ export function ChatListScreen() {
     setLoading(true);
     try {
       const result = await fetchChats(id);
-      console.log('Fetched chats count:', result.length);
       setChats(result);
     } finally {
       setLoading(false);
@@ -152,7 +150,6 @@ export function ChatListScreen() {
         data={chats}
         keyExtractor={(item) => item.match_id}
         style={styles.list}
-        contentContainerStyle={chats.length === 0 ? styles.emptyList : undefined}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>Совпадений пока нет 🔥</Text>
@@ -212,123 +209,23 @@ export function ChatListScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: COLORS.bg,
-  },
-  center: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: COLORS.bg,
-  },
-  list: {
-    flex: 1,
-    width: '100%',
-  },
-  emptyList: {
-    flex: 1,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingTop: 80,
-  },
-  emptyText: {
-    color: COLORS.textMuted,
-    fontSize: 16,
-  },
-  header: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: COLORS.text,
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 16,
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    width: '100%',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 2,
-      },
-      web: {
-        boxShadow: '0px 1px 3px rgba(0,0,0,0.2)',
-      } as any,
-    }),
-  },
-  avatarWrapper: {
-    marginRight: 14,
-    position: 'relative',
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-  },
-  avatarFallback: {
-    backgroundColor: COLORS.avatarBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    color: COLORS.text,
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: COLORS.accent,
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  info: {
-    flex: 1,
-  },
-  infoTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  time: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-  },
-  lastMsg: {
-    fontSize: 14,
-    color: COLORS.textMuted,
-  },
-  lastMsgUnread: {
-    color: COLORS.text,
-    fontWeight: '600',
-  },
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
+  list: { flex: 1 },
+  emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 80 },
+  emptyText: { color: COLORS.textMuted, fontSize: 16 },
+  header: { fontSize: 28, fontWeight: '700', color: COLORS.text, paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16 },
+  item: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 },
+  avatarWrapper: { marginRight: 14, position: 'relative' },
+  avatar: { width: 56, height: 56, borderRadius: 28 },
+  avatarFallback: { backgroundColor: COLORS.avatarBg, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { color: COLORS.text, fontSize: 18, fontWeight: '600' },
+  badge: { position: 'absolute', top: -2, right: -2, backgroundColor: COLORS.accent, borderRadius: 10, minWidth: 20, height: 20, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4 },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  info: { flex: 1 },
+  infoTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+  name: { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  time: { fontSize: 12, color: COLORS.textMuted },
+  lastMsg: { fontSize: 14, color: COLORS.textMuted },
+  lastMsgUnread: { color: COLORS.text, fontWeight: '600' },
 });

@@ -1,4 +1,3 @@
-// src/hooks/useMatches.ts
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
@@ -21,7 +20,6 @@ export function useMatches(currentUserId: string) {
     setLoading(true);
 
     try {
-      // Получаем матчи, где текущий пользователь участвует
       const { data: rawMatches, error } = await supabase
         .from('matches')
         .select(`
@@ -46,7 +44,6 @@ export function useMatches(currentUserId: string) {
       if (error) throw error;
       if (!rawMatches) return;
 
-      // Для каждого матча получаем последнее сообщение и кол-во непрочитанных
       const enriched = await Promise.all(
         rawMatches.map(async (match) => {
           const isUser1 = match.user1_id === currentUserId;
@@ -54,16 +51,15 @@ export function useMatches(currentUserId: string) {
             ? (match as any)['profiles!matches_user2_id_fkey']
             : (match as any)['profiles!matches_user1_id_fkey'];
 
-          // Последнее сообщение — без фильтра по is_read
+          // ИСПРАВЛЕНО: запрашиваем 'text' вместо 'content'
           const { data: lastMsgData } = await supabase
             .from('messages')
-            .select('content, created_at, is_read, sender_id')
+            .select('text, created_at, is_read, sender_id')
             .eq('match_id', match.id)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
 
-          // Непрочитанные: отправлены не мной и is_read = false
           const { count: unreadCount } = await supabase
             .from('messages')
             .select('id', { count: 'exact', head: true })
@@ -76,14 +72,14 @@ export function useMatches(currentUserId: string) {
             full_name: otherProfile?.full_name ?? 'Неизвестно',
             car_photo_url: otherProfile?.car_photo_url ?? null,
             car_model: otherProfile?.car_model ?? null,
-            last_message: lastMsgData?.content ?? null,
+            // ИСПРАВЛЕНО: берем данные из поля 'text'
+            last_message: lastMsgData?.text ?? null,
             last_message_at: lastMsgData?.created_at ?? null,
             unread_count: unreadCount ?? 0,
           } satisfies MatchItem;
         })
       );
 
-      // Сортируем по дате последнего сообщения
       enriched.sort((a, b) => {
         if (!a.last_message_at) return 1;
         if (!b.last_message_at) return -1;
@@ -91,6 +87,8 @@ export function useMatches(currentUserId: string) {
       });
 
       setMatches(enriched);
+    } catch (err) {
+      console.error('Ошибка в useMatches:', err);
     } finally {
       setLoading(false);
     }
