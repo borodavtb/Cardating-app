@@ -45,7 +45,7 @@ export async function markMatchSeen(matchId: string, currentUserId: string): Pro
       .from('matches')
       .select('user1_id, user2_id')
       .eq('id', matchId)
-      .single();
+      .maybeSingle();
 
     if (fetchError || !match) return;
 

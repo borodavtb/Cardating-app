@@ -2,16 +2,16 @@
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { uploadImage } from '../lib/uploadImage';
@@ -195,7 +195,7 @@ export default function SetupProfileScreen({ onProfileReady }: Props) {
         .from('profiles')
         .select('*') // Выбираем всё явно
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
       if (error && error.code !== 'PGRST116') throw error;
       if (data) setProfile(data);
@@ -272,7 +272,7 @@ export default function SetupProfileScreen({ onProfileReady }: Props) {
           updated_at:    new Date(),
         })
         .select()
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
 
