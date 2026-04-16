@@ -29,10 +29,9 @@ const GOALS = [
   { label: 'Просто общение 💬', value: 'chat' },
 ];
 
-const ORIENTATIONS = [
-  { label: 'Гетеро', value: 'hetero' },
-  { label: 'Гомо',   value: 'homo' },
-  { label: 'Би',     value: 'bi' },
+const GENDERS = [
+  { label: 'Мужской ♂️', value: 'male' },
+  { label: 'Женский ♀️',   value: 'female' },
 ];
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -40,29 +39,29 @@ interface Profile {
   id: string;
   full_name: string;
   age: number | null;
+  city: string | null;
+  gender: string | null;
   bio: string | null;
   telegram: string;
-  orientation: string | null;
   brand: string;
-  car_model: string | null; // ИСПРАВЛЕНО: было model
+  car_model: string | null;
   year: number | null;
   goal: string | null;
   avatar_url: string | null;
   car_photo_url: string | null;
-  city: string | null;
 }
 
 interface FormState {
   full_name: string;
   age: string;
+  city: string;
+  gender: string;
   bio: string;
   telegram: string;
-  orientation: string;
   brand: string;
-  car_model: string; // ИСПРАВЛЕНО: было model
+  car_model: string;
   year: string;
   goal: string;
-  city: string;
 }
 
 interface Props {
@@ -70,22 +69,9 @@ interface Props {
 }
 
 const EMPTY_FORM: FormState = {
-  full_name: '', age: '', bio: '', telegram: '',
-  orientation: '', brand: '', car_model: '', year: '', goal: '', city: ''
+  full_name: '', age: '', city: '', gender: '', bio: '', telegram: '',
+  brand: '', car_model: '', year: '', goal: ''
 };
-
-const profileToForm = (p: Profile): FormState => ({
-  full_name:   p.full_name ?? '',
-  age:         p.age != null ? String(p.age) : '',
-  bio:         p.bio ?? '',
-  telegram:    p.telegram ?? '',
-  orientation: p.orientation ?? '',
-  brand:       p.brand ?? '',
-  car_model:   p.car_model ?? '', // ИСПРАВЛЕНО
-  year:        p.year != null ? String(p.year) : '',
-  goal:        p.goal ?? '',
-  city:        p.city ?? '',
-});
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -93,35 +79,6 @@ function FormSection({ title, children }: { title: string; children: React.React
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {children}
-    </View>
-  );
-}
-
-function FormInput({
-  label, value, onChangeText, placeholder = '', multiline = false,
-  keyboardType = 'default', maxLength, autoCapitalize = 'sentences',
-  autoCorrect = true, inputStyle,
-}: {
-  label: string; value: string; onChangeText: (v: string) => void;
-  placeholder?: string; multiline?: boolean; keyboardType?: any;
-  maxLength?: number; autoCapitalize?: any; autoCorrect?: boolean;
-  inputStyle?: object;
-}) {
-  return (
-    <View style={styles.inputGroup}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        style={[styles.input, multiline && styles.textArea, inputStyle]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#444"
-        multiline={multiline}
-        keyboardType={keyboardType}
-        maxLength={maxLength}
-        autoCapitalize={autoCapitalize}
-        autoCorrect={autoCorrect}
-      />
     </View>
   );
 }
@@ -150,61 +107,21 @@ function ChipGroup({
   );
 }
 
-function PhotoPicker({
-  uri, placeholder, aspect = [1, 1], onPress,
-}: {
-  uri: string | null; placeholder: string;
-  aspect?: [number, number]; onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity style={styles.photoPicker} onPress={onPress}>
-      {uri ? (
-        <Image source={{ uri }} style={styles.photoPreview} resizeMode="cover" />
-      ) : (
-        <Text style={styles.photoPlaceholder}>{placeholder}</Text>
-      )}
-      <View style={styles.photoOverlay}>
-        <Text style={styles.photoOverlayText}>Изменить</Text>
-      </View>
-    </TouchableOpacity>
-  );
-}
-
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function SetupProfileScreen({ onProfileReady }: Props) {
   const [loading,   setLoading]   = useState(true);
   const [saving,    setSaving]    = useState(false);
-  const [profile,   setProfile]   = useState<Profile | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [form,      setForm]      = useState<FormState>(EMPTY_FORM);
 
   const [avatarUri,   setAvatarUri]   = useState<string | null>(null);
   const [carPhotoUri, setCarPhotoUri] = useState<string | null>(null);
 
-  useEffect(() => { fetchProfile(); }, []);
+  useEffect(() => { 
+    setLoading(false); // Для нового юзера просто выключаем лоадер
+  }, []);
 
   const setField = (key: keyof FormState) => (value: string) =>
     setForm(f => ({ ...f, [key]: value }));
-
-  const fetchProfile = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*') // Выбираем всё явно
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (error && error.code !== 'PGRST116') throw error;
-      if (data) setProfile(data);
-    } catch (e: any) {
-      Alert.alert('Ошибка', e.message);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const pickImage = async (onPicked: (uri: string) => void) => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -223,22 +140,11 @@ export default function SetupProfileScreen({ onProfileReady }: Props) {
     }
   };
 
-  const handleEdit = () => {
-    if (!profile) return;
-    setForm(profileToForm(profile));
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    setIsEditing(false);
-    setForm(EMPTY_FORM);
-  };
-
   const handleSave = async () => {
-    const { full_name, age, bio, telegram, orientation, brand, car_model, year, goal, city } = form;
+    const { full_name, age, city, gender, bio, telegram, brand, car_model, year, goal } = form;
 
-    if (!full_name.trim() || !brand.trim()) {
-      Alert.alert('Заполни поля', 'Имя и марка машины обязательны.');
+    if (!full_name.trim() || !brand.trim() || !gender || !city.trim() || !age.trim()) {
+      Alert.alert('Заполни поля', 'Имя, возраст, город, пол и марка машины обязательны.');
       return;
     }
 
@@ -247,38 +153,34 @@ export default function SetupProfileScreen({ onProfileReady }: Props) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      let avatarUrl    = profile?.avatar_url    ?? null;
-      let carPhotoUrl  = profile?.car_photo_url ?? null;
+      let avatarUrl   = null;
+      let carPhotoUrl = null;
 
-      if (avatarUri) avatarUrl = await uploadImage(avatarUri, user.id, 'avatars');
+      if (avatarUri)   avatarUrl   = await uploadImage(avatarUri,   user.id, 'avatars');
       if (carPhotoUri) carPhotoUrl = await uploadImage(carPhotoUri, user.id, 'cars');
 
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('profiles')
         .upsert({
           id:            user.id,
           full_name:     full_name.trim(),
-          age:           age.trim() ? parseInt(age.trim(), 10) : null,
+          age:           parseInt(age, 10) || null,
+          city:          city.trim(),
+          gender:        gender,
           bio:           bio.trim() || null,
           telegram:      telegram.trim(),
-          orientation:   orientation || null,
           brand:         brand.trim(),
-          car_model:     car_model.trim() || null, // ИСПРАВЛЕНО
+          car_model:     car_model.trim() || null,
           year:          year.trim() ? parseInt(year.trim(), 10) : null,
           goal:          goal || null,
-          city:          city.trim() || null,
           avatar_url:    avatarUrl,
           car_photo_url: carPhotoUrl,
           updated_at:    new Date(),
-        })
-        .select()
-        .maybeSingle();
+        });
 
       if (error) throw error;
 
-      setProfile(data);
-      setIsEditing(false);
-      onProfileReady(); // Уведомляем App.tsx
+      onProfileReady(); // Переключаем App.tsx на основной навигатор
     } catch (e: any) {
       Alert.alert('Ошибка сохранения', e.message);
     } finally {
@@ -286,84 +188,115 @@ export default function SetupProfileScreen({ onProfileReady }: Props) {
     }
   };
 
-  const handleSignOut = () => supabase.auth.signOut();
-
   if (loading) return <View style={styles.centered}><ActivityIndicator size="large" color={ACCENT} /></View>;
-
-  if (!profile || isEditing) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Text style={styles.screenTitle}>{isEditing ? 'Настройки 🛠️' : 'Твой гараж 🏎️'}</Text>
-          
-          <FormSection title="О тебе">
-            <PhotoPicker uri={avatarUri ?? profile?.avatar_url ?? null} placeholder="👤" onPress={() => pickImage(setAvatarUri)} />
-            <FormInput label="Имя *" value={form.full_name} onChangeText={setField('full_name')} />
-            
-            {/* ДОБАВЛЕНО: БИО */}
-            <FormInput 
-              label="О себе" 
-              value={form.bio} 
-              onChangeText={setField('bio')} 
-              multiline 
-              placeholder="Расскажи о себе и машине..." 
-            />
-            
-            <FormInput label="Город" value={form.city} onChangeText={setField('city')} />
-            <FormInput label="Telegram" value={form.telegram} onChangeText={setField('telegram')} autoCapitalize="none" />
-            
-            {/* ДОБАВЛЕНО: ОРИЕНТАЦИЯ */}
-            <Text style={styles.label}>Ориентация</Text>
-            <ChipGroup 
-              items={ORIENTATIONS} 
-              selected={form.orientation} 
-              onSelect={setField('orientation')} 
-            />
-          </FormSection>
-
-          <FormSection title="Машина">
-            <PhotoPicker uri={carPhotoUri ?? profile?.car_photo_url ?? null} placeholder="🚗" aspect={[16, 9]} onPress={() => pickImage(setCarPhotoUri)} />
-            <FormInput label="Марка *" value={form.brand} onChangeText={setField('brand')} />
-            <FormInput label="Модель" value={form.car_model} onChangeText={setField('car_model')} />
-          </FormSection>
-
-          {/* ДОБАВЛЕНО: ЦЕЛИ */}
-          <FormSection title="Цель на вечер">
-            <ChipGroup 
-              items={GOALS} 
-              selected={form.goal} 
-              onSelect={setField('goal')} 
-            />
-          </FormSection>
-
-          <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Сохранить</Text>}
-          </TouchableOpacity>
-          
-          {isEditing && (
-            <TouchableOpacity style={styles.cancelBtn} onPress={handleCancelEdit}>
-                <Text style={styles.cancelBtnText}>Отмена</Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.screenTitle}>Профиль</Text>
-        <View style={styles.card}>
-          {profile.car_photo_url && <Image source={{ uri: profile.car_photo_url }} style={styles.carPhoto} />}
-          <View style={{ padding: 20 }}>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold' }}>{profile.full_name}</Text>
-            <Text style={{ color: '#aaa' }}>{profile.brand} {profile.car_model}</Text>
-            <Text style={{ color: ACCENT, marginTop: 10 }}>{profile.telegram}</Text>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <Text style={styles.screenTitle}>Твой гараж 🏎️</Text>
+        
+        <FormSection title="О тебе">
+          <View style={styles.photoRow}>
+            <TouchableOpacity style={styles.avatarPicker} onPress={() => pickImage(setAvatarUri)}>
+              {avatarUri ? (
+                <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+              ) : (
+                <Text style={styles.photoEmoji}>📷</Text>
+              )}
+              <View style={styles.photoOverlay}><Text style={styles.photoOverlayText}>Фото</Text></View>
+            </TouchableOpacity>
+
+            <View style={{ flex: 1, gap: 10 }}>
+              <TextInput 
+                style={styles.input} 
+                placeholder="Имя *" 
+                placeholderTextColor="#555" 
+                value={form.full_name} 
+                onChangeText={setField('full_name')} 
+              />
+              <TextInput 
+                style={styles.input} 
+                placeholder="Возраст *" 
+                placeholderTextColor="#555" 
+                keyboardType="numeric" 
+                value={form.age} 
+                onChangeText={setField('age')} 
+              />
+              <TextInput 
+                style={styles.input} 
+                placeholder="Город *" 
+                placeholderTextColor="#555" 
+                value={form.city} 
+                onChangeText={setField('city')} 
+              />
+            </View>
           </View>
-        </View>
-        <TouchableOpacity style={styles.editBtn} onPress={handleEdit}><Text style={styles.editBtnText}>Редактировать</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}><Text style={styles.signOutText}>Выйти</Text></TouchableOpacity>
+
+          <View style={{ marginTop: 15, gap: 10 }}>
+            <TextInput 
+              style={[styles.input, styles.textArea]} 
+              placeholder="О себе (био)..." 
+              placeholderTextColor="#555" 
+              multiline 
+              value={form.bio} 
+              onChangeText={setField('bio')} 
+            />
+            <TextInput 
+              style={styles.input} 
+              placeholder="Telegram (@username)" 
+              placeholderTextColor="#555" 
+              autoCapitalize="none" 
+              value={form.telegram} 
+              onChangeText={setField('telegram')} 
+            />
+          </View>
+        </FormSection>
+
+        <FormSection title="Твой пол">
+          <ChipGroup 
+            items={GENDERS} 
+            selected={form.gender} 
+            onSelect={setField('gender')} 
+          />
+        </FormSection>
+
+        <FormSection title="Машина">
+          <TouchableOpacity style={styles.carPhotoPicker} onPress={() => pickImage(setCarPhotoUri)}>
+            {carPhotoUri ? (
+              <Image source={{ uri: carPhotoUri }} style={styles.carPhotoImage} />
+            ) : (
+              <View style={styles.carPlaceholder}>
+                <Text style={styles.photoEmoji}>🚗</Text>
+                <Text style={styles.photoHint}>Добавить фото авто</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          <View style={{ gap: 10, marginTop: 10 }}>
+            <TextInput style={styles.input} placeholder="Марка (напр. BMW) *" placeholderTextColor="#555" value={form.brand} onChangeText={setField('brand')} />
+            <TextInput style={styles.input} placeholder="Модель" placeholderTextColor="#555" value={form.car_model} onChangeText={setField('car_model')} />
+            <TextInput style={styles.input} placeholder="Год выпуска" placeholderTextColor="#555" keyboardType="numeric" value={form.year} onChangeText={setField('year')} />
+          </View>
+        </FormSection>
+
+        <FormSection title="Цель на сегодня">
+          <ChipGroup 
+            items={GOALS} 
+            selected={form.goal} 
+            onSelect={setField('goal')} 
+          />
+        </FormSection>
+
+        <TouchableOpacity 
+          style={[styles.saveBtn, saving && { opacity: 0.7 }]} 
+          onPress={handleSave} 
+          disabled={saving}
+        >
+          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Сохранить и погнали 🚀</Text>}
+        </TouchableOpacity>
+        
+        <TouchableOpacity style={styles.signOutBtn} onPress={() => supabase.auth.signOut()}>
+          <Text style={styles.signOutText}>Отмена (Выйти)</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -372,32 +305,36 @@ export default function SetupProfileScreen({ onProfileReady }: Props) {
 const styles = StyleSheet.create({
   centered:    { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: BG },
   container:   { flex: 1, backgroundColor: BG },
-  scroll:      { padding: 20, paddingBottom: 48 },
-  screenTitle: { fontSize: 26, fontWeight: '800', color: '#fff', marginBottom: 20 },
-  section:      { marginBottom: 24 },
-  sectionTitle: { fontSize: 11, fontWeight: '700', color: ACCENT, textTransform: 'uppercase', marginBottom: 12 },
-  inputGroup: { marginBottom: 14 },
-  label:      { fontSize: 13, color: '#888', marginBottom: 6 },
-  input: { backgroundColor: SURFACE, borderRadius: 12, borderWidth: 1, borderColor: BORDER, color: '#fff', padding: 12 },
-  textArea: { minHeight: 80 },
-  photoPicker: { width: '100%', height: 180, borderRadius: 14, backgroundColor: SURFACE, justifyContent: 'center', alignItems: 'center', overflow: 'hidden', marginBottom: 10 },
-  photoPreview: { width: '100%', height: '100%' },
-  photoPlaceholder: { fontSize: 40 },
-  photoOverlay: { position: 'absolute', bottom: 0, width: '100%', backgroundColor: 'rgba(0,0,0,0.5)', padding: 5, alignItems: 'center' },
-  photoOverlayText: { color: '#fff', fontSize: 12 },
-  saveBtn: { backgroundColor: ACCENT, borderRadius: 14, padding: 16, alignItems: 'center' },
-  saveBtnText: { color: '#fff', fontWeight: 'bold' },
-  card: { backgroundColor: SURFACE, borderRadius: 16, overflow: 'hidden', marginBottom: 20 },
-  carPhoto: { width: '100%', height: 200 },
-  editBtn: { borderWidth: 1, borderColor: ACCENT, borderRadius: 14, padding: 14, alignItems: 'center', marginBottom: 10 },
-  editBtnText: { color: ACCENT, fontWeight: 'bold' },
-  signOutBtn: { padding: 14, alignItems: 'center' },
-  signOutText: { color: '#555' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { padding: 8, borderRadius: 20, backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER },
-  chipActive: { backgroundColor: ACCENT },
-  chipText: { color: '#666' },
+  scroll:      { padding: 20, paddingBottom: 60 },
+  screenTitle: { fontSize: 28, fontWeight: '900', color: '#fff', marginBottom: 25 },
+  section:      { marginBottom: 30 },
+  sectionTitle: { fontSize: 12, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 15 },
+  
+  photoRow: { flexDirection: 'row', gap: 15, alignItems: 'center' },
+  avatarPicker: { width: 110, height: 110, borderRadius: 20, backgroundColor: SURFACE, justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: BORDER },
+  avatarImage: { width: '100%', height: '100%' },
+  
+  carPhotoPicker: { width: '100%', height: 180, borderRadius: 20, backgroundColor: SURFACE, justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: BORDER },
+  carPhotoImage: { width: '100%', height: '100%' },
+  carPlaceholder: { alignItems: 'center', gap: 5 },
+  
+  photoEmoji: { fontSize: 32 },
+  photoHint: { color: '#555', fontSize: 12 },
+  photoOverlay: { position: 'absolute', bottom: 0, width: '100%', backgroundColor: 'rgba(0,0,0,0.6)', paddingVertical: 4 },
+  photoOverlayText: { color: '#fff', fontSize: 10, textAlign: 'center', fontWeight: 'bold' },
+
+  input: { backgroundColor: SURFACE, borderRadius: 12, borderWidth: 1, borderColor: BORDER, color: '#fff', padding: 14, fontSize: 15 },
+  textArea: { minHeight: 80, textAlignVertical: 'top' },
+  
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 25, backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER },
+  chipActive: { backgroundColor: ACCENT, borderColor: ACCENT },
+  chipText: { color: '#888', fontSize: 14, fontWeight: '600' },
   chipTextActive: { color: '#fff' },
-  cancelBtn: { marginTop: 15, padding: 16, alignItems: 'center' },
-  cancelBtnText: { color: '#888' },
+
+  saveBtn: { backgroundColor: ACCENT, borderRadius: 16, padding: 18, alignItems: 'center', marginTop: 10, shadowColor: ACCENT, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5 },
+  saveBtnText: { color: '#fff', fontWeight: '900', fontSize: 16 },
+  
+  signOutBtn: { marginTop: 20, padding: 10, alignItems: 'center' },
+  signOutText: { color: '#555', fontSize: 14 },
 });
