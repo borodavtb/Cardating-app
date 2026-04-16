@@ -3,8 +3,7 @@ import {
   Platform,
   SafeAreaView,
   StyleSheet,
-  Text // Добавили Text из react-native
-  ,
+  Text,
   useWindowDimensions,
   View
 } from 'react-native';
@@ -14,10 +13,12 @@ import {
   GiftedChat,
   IMessage,
   InputToolbar,
-  Send // Добавили Send из библиотеки
+  Send
 } from 'react-native-gifted-chat';
 import { useChat } from '../hooks/useChat';
 import { supabase } from '../lib/supabase';
+
+const ACCENT = '#E63946';
 
 export function ChatScreen({ route, navigation }: any) {
   const { otherUserId, otherUserName } = route.params;
@@ -40,7 +41,6 @@ export function ChatScreen({ route, navigation }: any) {
     });
   }, [navigation, otherUserName]);
 
-  // 1. Кастомная кнопка отправки (фиксит наплыв)
   const renderSend = (props: any) => (
     <Send {...props} containerStyle={styles.sendContainer}>
       <View style={styles.sendButtonInside}>
@@ -49,33 +49,26 @@ export function ChatScreen({ route, navigation }: any) {
     </Send>
   );
 
-  // 2. Стилизация текстового поля с отступом справа
+  // ИСПРАВЛЕНО: Убрали props.composerHeight, оставили только базовый стиль
   const renderComposer = (props: any) => (
     <Composer
       {...props}
-      textInputStyle={[
-        styles.webComposer,
-        // Оставляем место под кнопку Отправить (примерно 80px)
-        Platform.OS === 'web' && { marginRight: 80 }
-      ] as any}
+      placeholder="Напишите..."
+      textInputStyle={styles.webComposer}
     />
   );
 
   const renderInputToolbar = (props: any) => (
     <InputToolbar
       {...props}
-      containerStyle={[
-        styles.webInputToolbar,
-        Platform.OS === 'web' && { bottom: 70 } 
-      ]}
-      // Центрируем элементы внутри тулбара
-      primaryStyle={{ alignItems: 'center' }}
+      containerStyle={styles.webInputToolbar}
+      primaryStyle={{ alignItems: 'flex-end' }}
     />
   );
 
   return (
-    <SafeAreaView style={[styles.mainContainer, { height: windowHeight }]}>
-      <View style={styles.chatWrapper}>
+    <SafeAreaView style={styles.mainContainer}>
+      <View style={[styles.chatWrapper, { height: windowHeight }]}>
         <GiftedChat
           messages={messages || []}
           onSend={(msgs: IMessage[]) => sendMessage(msgs)}
@@ -85,27 +78,36 @@ export function ChatScreen({ route, navigation }: any) {
             <Bubble
               {...props}
               wrapperStyle={{
-                right: { backgroundColor: '#E53935' },
-                left: { backgroundColor: '#2A2A2A' },
+                right: { backgroundColor: ACCENT },
+                left: { backgroundColor: '#FFFFFF' },
+              }}
+              textStyle={{
+                right: { color: '#FFFFFF' },
+                left: { color: '#000000' },
               }}
             />
           )}
 
           renderInputToolbar={renderInputToolbar}
           renderComposer={renderComposer}
-          renderSend={renderSend} // Подключили новую кнопку
+          renderSend={renderSend}
 
           {...({
-            placeholder: "Напишите сообщение...",
             alwaysShowSend: true,
             minInputToolbarHeight: 60,
-            wrapInSafeArea: false,
+            scrollToBottom: true,
+            infiniteScroll: true,
+            // Для веба отключаем автоматическое управление высотой, если оно глючит
+            keyboardShouldPersistTaps: 'never',
             messagesContainerStyle: { 
-              paddingBottom: Platform.OS === 'web' ? 100 : 20,
-              backgroundColor: '#121212'
+              backgroundColor: '#121212',
+              // Небольшой паддинг снизу, чтобы последнее сообщение не перекрывалось
+              paddingBottom: Platform.OS === 'web' ? 70 : 10,
             }
           } as any)}
         />
+        {/* Компенсация высоты нижнего меню на вебе */}
+        {Platform.OS === 'web' && <View style={{ height: 60, backgroundColor: '#121212' }} />}
       </View>
     </SafeAreaView>
   );
@@ -121,52 +123,55 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 800,
     alignSelf: 'center',
+    overflow: 'hidden', // Чтобы ничего не вылезало за края
   },
   webInputToolbar: {
     backgroundColor: '#1E1E1E',
     borderTopWidth: 1,
     borderTopColor: '#333',
-    ...Platform.select({
-      web: {
-        position: 'fixed',
-        left: 0,
-        right: 0,
-        zIndex: 9999,
-        // Убрали тестовую красную полоску, оставили чистый стиль
-      },
-      default: {}
-    }),
+    position: 'relative', 
+    width: '100%',
+    // Важно для фикса высоты:
+    marginTop: 0,
+    paddingTop: 0,
   } as any,
   webComposer: {
     color: '#FFFFFF',
     backgroundColor: '#2A2A2A',
     borderRadius: 20,
     paddingHorizontal: 15,
-    marginTop: 5,
-    marginBottom: 5,
+    marginTop: 8,
+    marginBottom: 8,
     fontSize: 16,
     lineHeight: 20,
+    // ФИКС ВЫСОТЫ И ШИРИНЫ:
+    flex: 1,
+    minHeight: 40,
+    maxHeight: 150,
+    // На вебе ставим auto, чтобы он схлопывался после удаления текста
+    height: Platform.OS === 'web' ? ('auto' as any) : undefined,
     ...Platform.select({
-      web: { outlineStyle: 'none' } as any,
+      web: { 
+        outlineStyle: 'none',
+      } as any,
       default: {}
     })
   },
-  // Стили для кнопки отправки
   sendContainer: {
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
-    height: 44,
+    height: 50,
   },
   sendButtonInside: {
-    backgroundColor: '#E53935',
+    backgroundColor: ACCENT,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 18,
   },
   sendButtonText: {
     color: '#FFFFFF',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 14,
   }
 });
